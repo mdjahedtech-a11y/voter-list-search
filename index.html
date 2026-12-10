@@ -544,9 +544,9 @@ footer{
     <h1>সন্তোষপুর ইউনিয়ন<br><span class="gold">ভোটার তালিকা</span></h1>
     <p class="sub">ওয়ার্ড ও পুরুষ/মহিলা বেছে নিয়ে সার্চ করুন — চাইলে নাম, বাবার নাম বা বাড়ির নাম লিখেও খুঁজতে পারবেন। ভোটারের সব তথ্য সুন্দর কার্ডে পেয়ে যাবেন।</p>
     <div class="stats">
-      <div class="stat"><div class="num">১০,০৪০</div><div class="lbl">মোট ভোটার</div></div>
-      <div class="stat"><div class="num">৫,০৩৭</div><div class="lbl">পুরুষ ভোটার</div></div>
-      <div class="stat"><div class="num">৫,০০৩</div><div class="lbl">মহিলা ভোটার</div></div>
+      <div class="stat"><div class="num">১১,৪৩৬</div><div class="lbl">মোট ভোটার</div></div>
+      <div class="stat"><div class="num">৫,৮৯১</div><div class="lbl">পুরুষ ভোটার</div></div>
+      <div class="stat"><div class="num">৫,৫৪৫</div><div class="lbl">মহিলা ভোটার</div></div>
       <div class="stat"><div class="num">৯টি</div><div class="lbl">ওয়ার্ড</div></div>
     </div>
     </div>
@@ -593,7 +593,6 @@ footer{
       <span>সার্চ করুন</span>
       <span class="btn-count" id="search-btn-count"></span>
     </button>
-    <p class="note">দ্রষ্টব্য: এই সংগ্রহে ১ নং ওয়ার্ডের শুধু পুরুষ এবং ৯ নং ওয়ার্ডের শুধু মহিলা ভোটার তালিকা রয়েছে।</p>
   </section>
 
   <div class="results-head" id="results-head">
@@ -611,7 +610,7 @@ footer{
 </main>
 
 <footer>
-  <div class="wrap">সন্তোষপুর ইউনিয়ন, সন্দ্বীপ, চট্টগ্রাম — ভোটার তালিকা (সর্বমোট ১০,০৪০ জন)</div>
+  <div class="wrap">সন্তোষপুর ইউনিয়ন, সন্দ্বীপ, চট্টগ্রাম — ভোটার তালিকা (সর্বমোট ১১,৪৩৬ জন)</div>
 </footer>
 
 <button type="button" class="to-search" id="to-search" hidden aria-label="সার্চের জায়গায় ফিরে যান">
@@ -1069,7 +1068,7 @@ function render(keepScroll){
   document.getElementById("grid").innerHTML = slice.map(cardHtml).join("");
   document.getElementById("empty-slot").innerHTML = total === 0
     ? '<div class="empty"><div class="big">দুঃখিত, কাউকে পাওয়া যায়নি</div>' +
-      "<p>নাম, বাবার নাম বা বাড়ির নামের বানান একটু বদলে আবার চেষ্টা করুন। মনে রাখবেন, ১ নং ওয়ার্ডে শুধু পুরুষ এবং ৯ নং ওয়ার্ডে শুধু মহিলা তালিকা রয়েছে।</p></div>"
+      "<p>নাম, বাবার নাম বা বাড়ির নামের বানান একটু বদলে আবার চেষ্টা করুন।</p></div>"
     : "";
 
   var moreWrap = document.getElementById("more-wrap");
