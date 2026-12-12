@@ -7,6 +7,22 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#04382a">
 <title>সন্তোষপুর ইউনিয়ন ভোটার তালিকা</title>
 <meta name="description" content="সন্তোষপুর ইউনিয়নের ভোটার তালিকা — ওয়ার্ড, পুরুষ/মহিলা, নাম, বাবার নাম ও বাড়ির নাম দিয়ে খুঁজুন।">
+<script>
+/* Start the ward-data downloads right away, in parallel with the rest of
+   the page, so results appear as fast as possible on slow connections.
+   loadWardFile() picks these promises up; failures retry there. */
+window.__wardData = {};
+for (var __w = 1; __w <= 9; __w++){
+  (function(w){
+    var p = fetch("data/ward" + w + ".json").then(function(res){
+      if (!res.ok) throw new Error("ward " + w);
+      return res.json();
+    });
+    p.catch(function(){});
+    window.__wardData[w] = p;
+  })(__w);
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -966,11 +982,20 @@ document.getElementById("grid").addEventListener("click", function(e){
 
 /* Ward data loads on demand (one file per ward) so the page
    opens instantly even on a slow connection. */
-function loadWardFile(w){
+function fetchWardJson(w){
   return fetch("data/ward" + w + ".json").then(function(res){
     if (!res.ok) throw new Error("ward " + w);
     return res.json();
   });
+}
+function loadWardFile(w){
+  /* Reuse the download started in <head> if it is still there; if that
+     early attempt failed, try once more now. */
+  var early = (window.__wardData && window.__wardData[w]) || null;
+  if (early) delete window.__wardData[w];
+  return early
+    ? early.catch(function(){ return fetchWardJson(w); })
+    : fetchWardJson(w);
 }
 function ensureWard(w){
   if (loaded[w]) return Promise.resolve();
@@ -1006,14 +1031,21 @@ function ensureWard(w){
 function render(keepScroll){
   var need = state.ward ? [state.ward] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
   var missing = need.filter(function(w){ return !loaded[w]; });
-  if (missing.length){
+  var stillLoading = missing.length > 0;
+  if (stillLoading){
     missing.forEach(function(w){ ensureWard(w); });
-    document.getElementById("count").textContent = "তথ্য লোড হচ্ছে…";
-    document.getElementById("hint").textContent = "";
-    document.getElementById("grid").innerHTML = "";
-    document.getElementById("empty-slot").innerHTML = "";
-    document.getElementById("more-wrap").hidden = true;
-    return;
+    if (missing.length === need.length){
+      /* Nothing arrived yet: plain loading state. Once the first ward
+         lands, its results show immediately and the count keeps updating
+         as the rest arrive (ensureWard re-renders on each arrival), so a
+         slow connection never stares at a blank list. */
+      document.getElementById("count").textContent = "তথ্য লোড হচ্ছে…";
+      document.getElementById("hint").textContent = "";
+      document.getElementById("grid").innerHTML = "";
+      document.getElementById("empty-slot").innerHTML = "";
+      document.getElementById("more-wrap").hidden = true;
+      return;
+    }
   }
   var qTokens = tokenize(state.q);
   var qCompact = qTokens.join("");
@@ -1057,16 +1089,17 @@ function render(keepScroll){
   if (state.q.trim()) parts.push("“" + state.q.trim() + "”");
   hintEl.textContent = parts.join(" · ");
   if (total === 0){
-    countEl.innerHTML = "কোনো ভোটার পাওয়া যায়নি";
+    countEl.innerHTML = stillLoading ? "তথ্য লোড হচ্ছে…" : "কোনো ভোটার পাওয়া যায়নি";
   } else {
-    countEl.innerHTML = "<b>" + bnComma(total) + "</b> জন ভোটার পাওয়া গেছে";
+    countEl.innerHTML = "<b>" + bnComma(total) + "</b> জন ভোটার পাওয়া গেছে" +
+      (stillLoading ? " (আরও লোড হচ্ছে…)" : "");
   }
   document.getElementById("search-btn-count").textContent =
     "— " + parts.join(" · ") + " · " +
     (total === 0 ? "কেউ পাওয়া যায়নি" : bnComma(total) + " জন");
 
   document.getElementById("grid").innerHTML = slice.map(cardHtml).join("");
-  document.getElementById("empty-slot").innerHTML = total === 0
+  document.getElementById("empty-slot").innerHTML = (total === 0 && !stillLoading)
     ? '<div class="empty"><div class="big">দুঃখিত, কাউকে পাওয়া যায়নি</div>' +
       "<p>নাম, বাবার নাম বা বাড়ির নামের বানান একটু বদলে আবার চেষ্টা করুন।</p></div>"
     : "";
