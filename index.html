@@ -134,7 +134,7 @@ button,input{
   border-radius:14px;padding:10px 18px;min-width:0;
   backdrop-filter:blur(4px);
 }
-.stat .num{font-size:24px;font-weight:700;line-height:1.2;color:#fff}
+.stat .num{font-size:24px;font-weight:700;line-height:1.2;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat .lbl{font-size:13px;color:rgba(255,255,255,.8)}
 
 
@@ -560,9 +560,9 @@ footer{
     <h1>সন্তোষপুর ইউনিয়ন<br><span class="gold">ভোটার তালিকা</span></h1>
     <p class="sub">ওয়ার্ড ও পুরুষ/মহিলা বেছে নিয়ে সার্চ করুন — চাইলে নাম, বাবার নাম বা বাড়ির নাম লিখেও খুঁজতে পারবেন। ভোটারের সব তথ্য সুন্দর কার্ডে পেয়ে যাবেন।</p>
     <div class="stats">
-      <div class="stat"><div class="num">১১,৪৩৬</div><div class="lbl">মোট ভোটার</div></div>
-      <div class="stat"><div class="num">৫,৮৯১</div><div class="lbl">পুরুষ ভোটার</div></div>
-      <div class="stat"><div class="num">৫,৫৪৫</div><div class="lbl">মহিলা ভোটার</div></div>
+      <div class="stat"><div class="num" data-count="11436">১১,৪৩৬</div><div class="lbl">মোট ভোটার</div></div>
+      <div class="stat"><div class="num" data-count="5891">৫,৮৯১</div><div class="lbl">পুরুষ ভোটার</div></div>
+      <div class="stat"><div class="num" data-count="5545">৫,৫৪৫</div><div class="lbl">মহিলা ভোটার</div></div>
       <div class="stat"><div class="num">৯টি</div><div class="lbl">ওয়ার্ড</div></div>
     </div>
     </div>
@@ -1153,6 +1153,97 @@ toSearchBtn.addEventListener("click", function(){
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   panelEl.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 });
+
+/* Header stats count-up with ticking sound (decorative; runs alongside
+   data loading and never blocks search). */
+(function(){
+  var els = document.querySelectorAll(".stat .num[data-count]");
+  if (!els.length) return;
+  var targets = [];
+  for (var i = 0; i < els.length; i++) targets.push(parseInt(els[i].getAttribute("data-count"), 10) || 0);
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) return; /* final numbers are already in the HTML; no sound */
+  var DURATION = 2400, rafId = null, startTime = null, soundPlayed = false, loadTime = Date.now();
+
+  function setNumbers(progress){
+    var eased = 1 - Math.pow(1 - progress, 3); /* fast start, slow finish */
+    for (var j = 0; j < els.length; j++){
+      els[j].textContent = bnComma(Math.round(targets[j] * eased));
+    }
+  }
+  function animate(){
+    if (rafId) cancelAnimationFrame(rafId);
+    startTime = null;
+    setNumbers(0);
+    function frame(now){
+      if (startTime === null) startTime = now;
+      var p = Math.min((now - startTime) / DURATION, 1);
+      setNumbers(p);
+      if (p < 1) rafId = requestAnimationFrame(frame);
+      else { rafId = null; setNumbers(1); }
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function playSound(ctx){
+    if (soundPlayed) return;
+    soundPlayed = true;
+    try {
+      var t0 = ctx.currentTime + 0.02;
+      var ticks = 28;
+      for (var k = 0; k < ticks; k++){
+        var at = t0 + (DURATION / 1000) * (k / ticks);
+        var osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = 620 + 580 * (k / ticks);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.035, at + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(at); osc.stop(at + 0.06);
+      }
+      [880, 1318.5].forEach(function(freq, idx){
+        var at = t0 + DURATION / 1000 + idx * 0.14;
+        var osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.05, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.38);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(at); osc.stop(at + 0.42);
+      });
+    } catch (e) { /* audio is optional; never break the page */ }
+  }
+
+  animate();
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  var ctx = null;
+  try { ctx = new AC(); } catch (e) { return; }
+  if (ctx.state === "running"){
+    playSound(ctx);
+  } else {
+    /* Autoplay blocked: on the first interaction, replay the count-up
+       together with its sound (only if it happens soon after load). */
+    var armed = true;
+    var unlock = function(){
+      if (!armed) return;
+      armed = false;
+      ["pointerdown", "touchstart", "keydown", "click"].forEach(function(ev){
+        window.removeEventListener(ev, unlock, true);
+      });
+      var p = ctx.resume ? ctx.resume() : null;
+      var go = function(){
+        if (ctx.state !== "running" || soundPlayed) return;
+        if (Date.now() - loadTime <= 20000){ animate(); playSound(ctx); }
+      };
+      if (p && p.then) p.then(go).catch(function(){}); else go();
+    };
+    ["pointerdown", "touchstart", "keydown", "click"].forEach(function(ev){
+      window.addEventListener(ev, unlock, true);
+    });
+  }
+})();
 
 render();
 }
